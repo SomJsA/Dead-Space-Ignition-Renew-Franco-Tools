@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.marker
+*.zip
+*.bik
+*.ogv
+*.xex
+*.elf
+*.pkg
+*.rap
+*.rif
+output/
+work/
