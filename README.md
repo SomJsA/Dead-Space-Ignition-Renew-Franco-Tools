@@ -1,5 +1,7 @@
 # Franco Tools
 
+[How to get `Franco.marker` · 网盘下载与 DIY 指南](HOW_TO_GET_FRANCO.md)
+
 给 [Dead Space Ignition Reignited](https://github.com/SomJsA/HLEIG) 制作和核验本地 `Franco.marker` 的命令行工具。工作在 Windows、Linux 和 macOS 的本地文件目录。运行 `inspect` 与普通 `verify` 需要 Python 3.10 或更新版本。转码及逐帧检查还需要提供带 `libtheora` 的 FFmpeg 和 FFprobe。
 
 This offline tool builds the Xbox-based data package used by both Reignited clients. Start with your own readable game directories. PS3 supplies optional media that matches the Xbox catalog byte for byte. The repository contains the builder, file names and checksum catalog.
