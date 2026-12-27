@@ -21,6 +21,35 @@ class Video:
 
 
 @dataclass(frozen=True)
+class VideoPreset:
+    quality: int
+    max_height: int | None = None
+    max_width: int | None = None
+
+    def dimensions(self, source: Video) -> tuple[int, int]:
+        scale = Fraction(1)
+        if self.max_height is not None:
+            scale = min(scale, Fraction(self.max_height, source.height))
+        if self.max_width is not None:
+            scale = min(scale, Fraction(self.max_width, source.width))
+        if scale == 1:
+            return source.width, source.height
+        # Round down to an even pixel count for 4:2:0 without exceeding the selected bounds.
+        width = min(source.width, max(2, 2 * int(source.width * scale / 2)))
+        height = min(source.height, max(2, 2 * int(source.height * scale / 2)))
+        return width, height
+
+
+PRESETS = {
+    "compact": VideoPreset(4, 240, 400),
+    "360p": VideoPreset(5, 360),
+    "540p": VideoPreset(7, 540),
+    "720p": VideoPreset(7, 720),
+    "original": VideoPreset(10),
+}
+
+
+@dataclass(frozen=True)
 class TheoraPackets:
     rate: Fraction
     frames: int
@@ -135,7 +164,7 @@ def theora_packets(path: Path) -> TheoraPackets:
     )
 
 
-def validate(path: Path, expected: Video, ffprobe: str, *, height: int | None = None) -> None:
+def validate(path: Path, expected: Video, ffprobe: str, *, dimensions: tuple[int, int] | None = None) -> None:
     output = run(ffprobe, [
         "-v", "error", "-count_frames", "-show_entries",
         "stream=codec_type,codec_name,width,height,nb_read_frames", "-of", "json", str(path),
@@ -153,23 +182,24 @@ def validate(path: Path, expected: Video, ffprobe: str, *, height: int | None = 
         raise TimelineError(f"{path.name} has {packets.frames} timeline frames, expected {expected.frames}.")
     if not packets.coded_frames <= decoded_frames <= packets.data_packets:
         raise FrancoError(f"{path.name} did not decode all coded video frames.")
-    if height is not None and measured_height != min(height, expected.height):
-        raise FrancoError(f"Unexpected video height in {path.name}: {measured_height}.")
-    if (width > expected.width or measured_height > expected.height
-            or abs(width * expected.height - measured_height * expected.width) > expected.height * 2):
+    if dimensions is not None and (width, measured_height) != dimensions:
+        raise FrancoError(f"Unexpected video size in {path.name}: {width} x {measured_height}.")
+    if (width > expected.width or measured_height > expected.height or
+            abs(width * expected.height - measured_height * expected.width) > 2 * max(expected.width, expected.height)):
         raise FrancoError(f"Unexpected image dimensions in {path.name}: {width} x {measured_height}.")
     if packets.rate != expected.rate:
         raise FrancoError(f"{path.name} has a different frame rate from the Bink source.")
 
 
 def encode_arguments(
-    source: Path, destination: Path, expected: Video, height: int, quality: int, *, intra: bool = False,
+    source: Path, destination: Path, expected: Video, preset: VideoPreset, *, intra: bool = False,
 ) -> list[str]:
     args = ["-nostdin", "-hide_banner", "-v", "error", "-xerror", "-n", "-i", str(source),
             "-map", "0:v:0", "-an", "-sn", "-dn"]
-    if expected.height > height:
-        args.extend(("-vf", f"scale=-2:{height}:flags=lanczos", "-filter_threads", "1"))
-    args.extend(("-pix_fmt", "yuv420p", "-c:v", "libtheora", "-q:v", str(quality)))
+    width, height = preset.dimensions(expected)
+    if (width, height) != (expected.width, expected.height):
+        args.extend(("-vf", f"scale={width}:{height}:flags=lanczos", "-filter_threads", "1"))
+    args.extend(("-pix_fmt", "yuv420p", "-c:v", "libtheora", "-q:v", str(preset.quality)))
     if intra:
         args.extend(("-g:v", "1"))
     args.extend(("-fps_mode", "passthrough", "-map_metadata", "-1", "-map_chapters", "-1",
@@ -217,10 +247,10 @@ def static_tail(source: Path, first_frame: int, length: int, ffmpeg: str) -> boo
     return len(checksums) == length and len(set(checksums)) == 1
 
 
-def encode(source: Path, name: str, target: Path, ffmpeg: str, ffprobe: str, height: int, quality: int) -> Path:
+def encode(source: Path, name: str, target: Path, ffmpeg: str, ffprobe: str, preset: VideoPreset) -> Path:
     expected = source_info(source)
     path = target / (name + ".ogv")
-    run(ffmpeg, encode_arguments(source, path, expected, height, quality), f"Could not encode {name}")
+    run(ffmpeg, encode_arguments(source, path, expected, preset), f"Could not encode {name}")
     packets = theora_packets(path)
     repeat = expected.frames - packets.frames
     if repeat > 0:
@@ -230,19 +260,19 @@ def encode(source: Path, name: str, target: Path, ffmpeg: str, ffprobe: str, hei
             restore_held_tail(path, packets, repeat)
         else:
             path.unlink()
-            args = encode_arguments(source, path, expected, height, quality, intra=True)
+            args = encode_arguments(source, path, expected, preset, intra=True)
             run(ffmpeg, args, f"Could not encode {name} with explicit frames")
-    validate(path, expected, ffprobe, height=height)
+    validate(path, expected, ffprobe, dimensions=preset.dimensions(expected))
     return path
 
 
 def materialize(
     sources: dict[str, Path], *, output: Path, videos: Path | None, ffmpeg: str, ffprobe: str,
-    height: int, quality: int, jobs: int, progress,
+    preset: VideoPreset, jobs: int, progress,
 ) -> dict[str, Path]:
     def get(name: str, source: Path) -> Path:
         if videos is None:
-            return encode(source, name, output, ffmpeg, ffprobe, height, quality)
+            return encode(source, name, output, ffmpeg, ffprobe, preset)
         path = find_file(videos, name + ".ogv")
         if path is None:
             raise FrancoError(f"Missing input video: {name}.ogv")

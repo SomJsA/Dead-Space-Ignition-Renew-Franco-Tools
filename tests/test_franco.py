@@ -9,7 +9,7 @@ from franco_data import (
     Catalog, Fingerprint, FrancoError, MOVIE_PREFIX, TITLE_PREFIX,
     check_layout, pack, resolve_inputs, verify,
 )
-from franco_video import Video, encode_arguments, restore_held_tail, run, static_tail, theora_packets, validate
+from franco_video import PRESETS, Video, encode_arguments, restore_held_tail, run, static_tail, theora_packets, validate
 
 
 class DataTests(unittest.TestCase):
@@ -84,19 +84,26 @@ class DataTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
 class MediaTests(unittest.TestCase):
-    def test_frame_rate_and_frame_count_survive_both_presets(self):
+    def test_presets_preserve_the_timeline_and_use_the_expected_dimensions(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.mkv"
-            run("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=1",
+            run("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=1600x900:r=24:d=1",
                            "-an", "-c:v", "ffv1", str(source)], "Synthetic video fixture")
-            original = Video(1280, 720, Fraction(24, 1), 24)
-            for height in (720, 540):
-                with self.subTest(height=height):
-                    target = Path(directory) / f"{height}.ogv"
-                    run("ffmpeg", encode_arguments(source, target, original, height, 7), "Theora encoding")
-                    validate(target, original, "ffprobe", height=height)
+            original = Video(1600, 900, Fraction(24, 1), 24)
+            expected = {"compact": (400, 224), "360p": (640, 360), "540p": (960, 540),
+                        "720p": (1280, 720), "original": (1600, 900)}
+            for name, preset in PRESETS.items():
+                with self.subTest(preset=name):
+                    target = Path(directory) / f"{name}.ogv"
+                    run("ffmpeg", encode_arguments(source, target, original, preset), "Theora encoding")
+                    validate(target, original, "ffprobe", dimensions=expected[name])
                     with self.assertRaises(FrancoError):
-                        validate(target, Video(1280, 720, Fraction(24, 1), 23), "ffprobe")
+                        validate(target, Video(1600, 900, Fraction(24, 1), 23), "ffprobe")
+
+    def test_compact_preset_fits_portrait_video_and_does_not_enlarge_small_video(self):
+        compact = PRESETS["compact"]
+        self.assertEqual(compact.dimensions(Video(720, 1280, Fraction(30), 30)), (134, 240))
+        self.assertEqual(compact.dimensions(Video(320, 180, Fraction(30), 30)), (320, 180))
 
     def test_duplicate_theora_packets_keep_their_timeline_slots(self):
         with tempfile.TemporaryDirectory() as directory:

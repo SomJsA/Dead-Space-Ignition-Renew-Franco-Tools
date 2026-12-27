@@ -2,9 +2,9 @@
 
 [How to get `Franco.marker` · 网盘下载与 DIY 指南](HOW_TO_GET_FRANCO.md)
 
-给 [Dead Space Ignition Reignited](https://github.com/SomJsA/HLEIG) 制作和核验本地 `Franco.marker` 的命令行工具。工作在 Windows、Linux 和 macOS 的本地文件目录。运行 `inspect` 与普通 `verify` 需要 Python 3.10 或更新版本。转码及逐帧检查还需要提供带 `libtheora` 的 FFmpeg 和 FFprobe。
+给 [Dead Space Ignition Port](https://github.com/SomJsA/HLEIG) 制作和核验本地 `Franco.marker` 的命令行工具。工作在 Windows、Linux 和 macOS 的本地文件目录。运行 `inspect` 与普通 `verify` 需要 Python 3.10 或更新版本。转码及逐帧检查还需要提供带 `libtheora` 的 FFmpeg 和 FFprobe。
 
-This offline tool builds the Xbox-based data package used by both Reignited clients. Start with your own readable game directories. PS3 supplies optional media that matches the Xbox catalog byte for byte. The repository contains the builder, file names and checksum catalog.
+This offline tool builds the Xbox-based data package shared by both Dead Space Ignition Port clients. Start with your own readable game directories. PS3 supplies optional media that matches the Xbox catalog byte for byte. The repository contains the builder, file names and checksum catalog.
 
 [FFmpeg 的 Theora 说明](https://ffmpeg.org/ffmpeg-codecs.html#libtheora) · [Godot 的视频播放说明](https://docs.godotengine.org/en/stable/tutorials/animation/playing_videos.html)
 
@@ -40,8 +40,18 @@ python franco.py build --xbox "D:/MyGameData/Xbox/58410A7B" --ps3 "D:/MyGameData
 python franco.py transcode --input "D:/MyGameData/Xbox/58410A7B/Resource/Movies/Comic1_5.bik" --output "D:/VideoCheck/comic1_5.ogv" --preset 720p
 ```
 
-- 默认保留来源分辨率。这批 BIK 为 1280×720。工具生成单路 Theora 画面流。原版 BIK 保留在数据包供已有逻辑使用。
-- `--preset 540p` 用于更看重体积的设备。`--quality` 可指定 1–10。默认 7。文件大小随场景变化。
+| `--preset` | Theora 输出上限 | 默认质量 |
+| --- | --- | --- |
+| `compact` | 400×240 范围，宽屏 1280×720 片源输出 400×224 | 4 |
+| `360p` | 360p | 5 |
+| `540p` | 540p | 7 |
+| `720p` | 720p，默认档 | 7 |
+| `original` | 原始分辨率 | 10 |
+
+各档保持原构图、帧率及影片时间线，低于目标尺寸的来源保持原尺寸。`original` 使用原画分辨率和最高预设质量生成 Godot 使用的 Theora，编码仍为有损。每个档位都将原始 BIK 逐字节保留在 `Franco.marker` 中。两端使用相同的文件名和目录结构，各档的 OGV 和整包散列会随输出改变。用 `--quality 1` 至 `--quality 10` 可覆盖档位的默认质量。
+
+The presets control the resolution and Theora compression quality of the Godot cutscenes. Lower-resolution sources keep their dimensions. `original` encodes at source resolution with the highest preset quality and uses lossy compression. Every preset keeps the source BIKs, including their audio, and uses the same archive layout for both clients. Add `--quality 1` through `10` to override the default.
+
 - `--existing-ogv` 可复用自己已经生成的完整 OGV 目录。工具核对编码、画面比例、帧数、标称帧率和解码告警。默认的既有包完整性验证只检查布局、ZIP 和 SHA-256，`--decode-videos` 再检查视频。
 - `--extras` 可选，目录内可以带客户端认识的两份字体及本地化 TSV。文件名见 `catalog/xbox-58410A7B.json`。这些文件由使用者另行准备。
 - 每次构建在输出目录所在磁盘生成临时文件。既有包约 2.24 GiB。新包和暂存 OGV 会同时占用空间，请按实际编码结果留磁盘余量。已存在的输出文件保留。

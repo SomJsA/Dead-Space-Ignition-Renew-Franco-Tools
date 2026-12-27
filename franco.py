@@ -2,6 +2,7 @@
 """Check readable source files and build a Franco data archive locally."""
 
 import argparse
+from dataclasses import replace
 import json
 from pathlib import Path
 import sys
@@ -12,7 +13,7 @@ from franco_data import (
     Catalog, FrancoError, TITLE_PREFIX, movie_sources, optional_extras, pack,
     publish_file, resolve_inputs, verify,
 )
-from franco_video import encode, materialize, source_info, verify_archive
+from franco_video import PRESETS, encode, materialize, source_info, verify_archive
 
 
 def bounded(value: str, minimum: int, maximum: int) -> int:
@@ -26,10 +27,15 @@ def bounded(value: str, minimum: int, maximum: int) -> int:
 
 
 def encoding_parameters(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--quality", type=lambda value: bounded(value, 1, 10), default=7,
-                         help="Theora quality scale for newly encoded videos, default 7")
+    command.add_argument("--quality", type=lambda value: bounded(value, 1, 10),
+                         help="Override the selected preset's Theora quality (1–10)")
     command.add_argument("--ffmpeg", default="ffmpeg")
     command.add_argument("--ffprobe", default="ffprobe")
+
+
+def video_preset(args):
+    preset = PRESETS[args.preset]
+    return preset if args.quality is None else replace(preset, quality=args.quality)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -47,14 +53,14 @@ def parser() -> argparse.ArgumentParser:
     build.add_argument("--extras", type=Path, help="Directory with the optional fonts and localization files")
     video = build.add_mutually_exclusive_group()
     video.add_argument("--existing-ogv", type=Path, help="Reuse matching, validated OGV files from this directory")
-    video.add_argument("--preset", choices=("720p", "540p"), help="Theora output size, default 720p")
+    video.add_argument("--preset", choices=PRESETS, default="720p", help="Theora output size, default 720p")
     encoding_parameters(build)
     build.add_argument("--jobs", type=lambda value: bounded(value, 1, 8), default=2)
 
     transcode = commands.add_parser("transcode", help="Convert and validate a single readable Bink video")
     transcode.add_argument("--input", type=Path, required=True)
     transcode.add_argument("--output", type=Path, required=True)
-    transcode.add_argument("--preset", choices=("720p", "540p"), default="720p")
+    transcode.add_argument("--preset", choices=PRESETS, default="720p")
     encoding_parameters(transcode)
 
     check = commands.add_parser("verify", help="Check the archive layout and every file's SHA-256")
@@ -83,13 +89,14 @@ def transcode_one(args) -> dict:
     target = args.output.resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     expected = source_info(source)
-    height = 540 if args.preset == "540p" else 720
+    preset = video_preset(args)
     with TemporaryDirectory(prefix=".franco-video-", dir=target.parent) as scratch:
-        staged = encode(source, "video", Path(scratch), args.ffmpeg, args.ffprobe, height, args.quality)
+        staged = encode(source, "video", Path(scratch), args.ffmpeg, args.ffprobe, preset)
         publish_file(staged, target)
     return {
         "output": str(target), "bytes": target.stat().st_size, "frames": expected.frames,
-        "frame_rate": str(expected.rate), "preset": f"{height}p Theora q{args.quality}",
+        "frame_rate": str(expected.rate), "dimensions": preset.dimensions(expected),
+        "preset": f"{args.preset} Theora q{preset.quality}",
     }
 
 
@@ -119,11 +126,11 @@ def main() -> int:
                 sources = movie_sources(plan, catalog)
                 target = args.output.resolve()
                 target.parent.mkdir(parents=True, exist_ok=True)
-                height = 540 if args.preset == "540p" else 720
+                preset = video_preset(args)
                 with TemporaryDirectory(prefix=".franco-video-", dir=target.parent) as scratch:
                     converted = materialize(
                         sources, output=Path(scratch), videos=args.existing_ogv, ffmpeg=args.ffmpeg,
-                        ffprobe=args.ffprobe, height=height, quality=args.quality, jobs=args.jobs,
+                        ffprobe=args.ffprobe, preset=preset, jobs=args.jobs,
                         progress=lambda name, count, total: print(f"[{count}/{total}] {name}.ogv", file=sys.stderr),
                     )
                     files = {TITLE_PREFIX + name: path for name, path in plan.files.items()}
@@ -132,7 +139,7 @@ def main() -> int:
                     report = pack(target, files, catalog)
                 report.update({
                     "output": str(target), "ps3_movies_reused": plan.ps3_matches,
-                    "video_preset": "existing OGV" if args.existing_ogv else f"{height}p Theora q{args.quality}",
+                    "video_preset": "existing OGV" if args.existing_ogv else f"{args.preset} Theora q{preset.quality}",
                 })
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0

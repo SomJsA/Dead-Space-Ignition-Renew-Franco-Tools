@@ -12,9 +12,9 @@ The download link and its SHA-256 checksum are pending.
 
 ### 准备工具和原文件 / Prepare the tools and source files
 
-下载 [Franco Tools v0.1.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.1.0)，解压并在 `franco.py` 所在目录打开终端。安装 Python 3.10+。如需生成 OGV，请准备支持 `libtheora` 的 FFmpeg 和 FFprobe，并确保两条命令都可用。
+从 [Franco Tools v0.2.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.2.0) 下载工具，核对 SHA-256 后解压，在 `franco.py` 所在目录打开终端。安装 Python 3.10+。生成 OGV 需要可在终端运行的 FFmpeg（含 `libtheora`）和 FFprobe。运行 `python franco.py build --help` 可列出画质档。
 
-Download and extract [Franco Tools v0.1.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.1.0). Open a terminal in the folder containing `franco.py`. Install Python 3.10 or later. To encode OGV videos, put FFmpeg with `libtheora` and FFprobe on your PATH.
+Download [Franco Tools v0.2.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.2.0), verify its SHA-256, and extract it. Open a terminal in the folder containing `franco.py`. Install Python 3.10 or later. To encode OGV videos, put FFmpeg with `libtheora` and FFprobe on your PATH. Run `python franco.py build --help` to list the presets.
 
 `--xbox` 指向你已有的可读 Xbox 360 标题目录，也就是直接包含 `default.xex`、`Resource` 和 `scripts` 的那一层。已有解包后的 `Franco` 目录也可以作为输入。工具原样读取这些文件。
 
@@ -40,9 +40,9 @@ python franco.py build --xbox "D:/MyGameData/Xbox/58410A7B" --output "D:/Franco-
 python franco.py verify "D:/Franco-DIY/Franco.marker" --decode-videos
 ```
 
-默认使用 720p Theora、质量 7。更看重空间时，在 `build` 命令末尾加 `--preset 540p`。最后一条命令会复算包内校验和并检查所有影片。
+默认使用 `720p`。可在 `build` 命令末尾加 `--preset compact`、`--preset 360p`、`--preset 540p` 或 `--preset original`。`compact` 把影片限制在 400×240 以内。`original` 以片源分辨率和最高预设质量生成有损 OGV。各档都生成同一种 `Franco.marker`，包内保留原始 BIK。最后一条命令会复算包内校验和并检查所有影片。
 
-The default is 720p Theora at quality 7. Add `--preset 540p` to the build command for a smaller result. The final command checks the archive's file hashes and all videos.
+The default is `720p`. Add `--preset compact`, `--preset 360p`, `--preset 540p`, or `--preset original` to the build command. `compact` fits videos inside 400×240 pixels. `original` produces lossy OGV at source resolution using the highest preset quality. Every preset produces the same `Franco.marker` layout and retains the source BIK files. The final command checks the archive's file hashes and all videos.
 
 ### 可选的 PS3 影片 / Optional PS3 videos
 
@@ -52,16 +52,20 @@ If you also have readable PS3 files, add `--ps3 "D:/MyGameData/PS3/NPUB30269"` t
 
 ### 在客户端使用 / Use the data in a client
 
-**Windows B3** 先把刚生成并校验通过的包解到一个新目录。打开启动器，选「选择已有游戏数据」，指向刚解出的 `Franco`。两个前端都可选同一个目录。
+**Windows B5** 打开 `HLEIG-Online.exe`，选「导入 Franco.marker」。已经解包的玩家可以选「选择已有游戏数据」，指向包含标记文件的 `Franco` 目录。两版可使用同一份游戏数据。
 
-**Windows B3** Extract the package you just built and verified into a new folder. In the launcher, choose **Locate game data** and select the extracted `Franco` directory. Both editions can use that directory.
+**Windows B5** Open `HLEIG-Online.exe` and choose **Import Franco.marker**. If you already extracted the archive, choose **Locate game data** and select the `Franco` directory containing the marker file. Both editions can use the same game data.
 
-```powershell
-python -m zipfile -e "D:/Franco-DIY/Franco.marker" "D:/Franco-DIY/Franco"
-```
+**Android B5** 在启动器点「导入 Franco.marker」，选中刚生成的文件。支持 DIY 包的早期启动器也可使用相同入口。
 
-**Android** 在带导入功能的启动器里选「导入 Franco.marker」，然后选择刚生成的 `Franco.marker` 文件。
+**Android B5** In the launcher, choose **Import Franco.marker** and select the package. Earlier launchers with DIY archive support use the same control.
 
-**Android** Open the launcher's **Import Franco.marker** option and select the package file.
+若手机文件选择器隐藏 `.marker` 扩展名，可把同一文件命名为 `Franco.marker.zip` 后再选择。两个文件名对应相同的 ZIP 内容和校验值。
+
+If the phone's file picker hides `.marker` files, rename the same file to `Franco.marker.zip` and select it. Both names refer to identical ZIP bytes and checksums.
+
+**iOS B5（Godot）** 自签安装时保留文件共享。通过「文件」把完整的 `Franco.marker` 放进应用的 `Documents` 根目录，回到大厅点「导入 Franco.marker」。先为数据包和解包后的文件同时预留空间。后续启动会复用导入后的数据，存档位于独立的 `Documents/Saves`。
+
+**iOS B5 (Godot)** Keep file sharing enabled when you self-sign and install the app. In Files, copy the complete `Franco.marker` into the app's `Documents` root. Return to the lobby and tap **Import Franco.marker**. Allow space for the archive and the extracted files at the same time. Later launches reuse the imported data. Saves live separately in `Documents/Saves`.
 
 [更多参数 / More options](README.md) · [画质与空间比较 / Video quality and size](QUALITY.md)
