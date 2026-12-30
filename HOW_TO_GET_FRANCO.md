@@ -5,16 +5,27 @@ The Port and Godot editions use the same game-data package.
 
 ## 1. 网盘下载 / Cloud download
 
-网盘链接和对应的 SHA-256 待添加。<br>
-The download link and its SHA-256 checksum are pending.
+[Google Drive 下载 Franco.marker](https://drive.google.com/file/d/1FHmAxZoDe9Q47nm7_S2Cqpt4KH057h9M/view) · 2,405,517,205 字节
+
+[Download Franco.marker from Google Drive](https://drive.google.com/file/d/1FHmAxZoDe9Q47nm7_S2Cqpt4KH057h9M/view) · 2,405,517,205 bytes
+
+SHA-256
+
+```text
+f651102473837c7e29a79bf6e96f0c4bbee4a72cf79013828e0870769d6661f4
+```
+
+下载完成后保留文件名 `Franco.marker`，在游戏启动器中选择「导入 Franco.marker」。
+
+Keep the filename `Franco.marker` and select **Import Franco.marker** in the game launcher.
 
 ## 2. DIY / 自行制作
 
 ### 准备工具和原文件 / Prepare the tools and source files
 
-从 [Franco Tools v0.2.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.2.0) 下载工具，核对 SHA-256 后解压，在 `franco.py` 所在目录打开终端。安装 Python 3.10+。生成 OGV 需要可在终端运行的 FFmpeg（含 `libtheora`）和 FFprobe。运行 `python franco.py build --help` 可列出画质档。
+从 [Franco Tools v0.2.0](https://github.com/SomJsA/Dead-Space-Ignition-Renew-Franco-Tools/releases/tag/v0.2.0) 下载工具，核对 SHA-256 后解压，在 `franco.py` 所在目录打开终端。安装 Python 3.10+。生成 OGV 需要可在终端运行的 FFmpeg（含 `libtheora`）和 FFprobe。运行 `python franco.py build --help` 可列出画质档。
 
-Download [Franco Tools v0.2.0](https://github.com/SomJsA/HLEIG-Franco-Tools/releases/tag/v0.2.0), verify its SHA-256, and extract it. Open a terminal in the folder containing `franco.py`. Install Python 3.10 or later. To encode OGV videos, put FFmpeg with `libtheora` and FFprobe on your PATH. Run `python franco.py build --help` to list the presets.
+Download [Franco Tools v0.2.0](https://github.com/SomJsA/Dead-Space-Ignition-Renew-Franco-Tools/releases/tag/v0.2.0), verify its SHA-256, and extract it. Open a terminal in the folder containing `franco.py`. Install Python 3.10 or later. To encode OGV videos, put FFmpeg with `libtheora` and FFprobe on your PATH. Run `python franco.py build --help` to list the presets.
 
 `--xbox` 指向你已有的可读 Xbox 360 标题目录，也就是直接包含 `default.xex`、`Resource` 和 `scripts` 的那一层。已有解包后的 `Franco` 目录也可以作为输入。工具原样读取这些文件。
 
